@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>예은의 테트리스 - BASKETBALL PRO</title>
+    <style>
+        :root {
+            --court-orange: #e76f51;
+            --wood-tan: #f4a261;
+            --rim-red: #e63946;
+            --net-white: #f1faee;
+            --board-black: #1d3557;
+            --score-yellow: #e9c46a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: #264653;
+            background-image: radial-gradient(circle at 50% 50%, #2a9d8f 0%, #264653 100%);
+            color: white;
+            font-family: 'Arial Black', Gadget, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 배경 농구공 애니메이션 */
+        .bg-ball {
+            position: absolute;
+            top: -50px;
+            font-size: 24px;
+            opacity: 0.2;
+            z-index: -1;
+            animation: fall linear infinite;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(110vh) rotate(360deg); }
+        }
+
+        #game-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 380px;
+            padding: 10px;
+            z-index: 1;
+        }
+
+        .header {
+            width: 100%;
+            background: var(--board-black);
+            border: 4px solid var(--rim-red);
+            padding: 10px;
+            margin-bottom: 10px;
+            text-align: center;
+            border-radius: 12px;
+            box-shadow: 0 6px 0 #900;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+        }
+
+        .title {
+            grid-column: span 2;
+            font-size: 1rem;
+            color: var(--net-white);
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            padding-bottom: 5px;
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: #aaa;
+        }
+
+        .stat-value {
+            font-family: 'monospace';
+            font-size: 1.4rem;
+            color: var(--score-yellow);
+        }
+
+        canvas {
+            background-color: rgba(0, 0, 0, 0.85);
+            background-image: 
+                linear-gradient(rgba(244, 162, 97, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(244, 162, 97, 0.1) 1px, transparent 1px);
+            background-size: 24px 24px;
+            border: 6px solid var(--wood-tan);
+            border-radius: 8px;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .btn {
+            background: var(--court-orange);
+            border: 2px solid #fff;
+            color: white;
+            padding: 18px 0;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #b35640;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.05s;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #b35640;
+        }
+
+        .btn-wide {
+            grid-column: span 3;
+            background: var(--rim-red);
+            box-shadow: 0 5px 0 #900;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            border-radius: 12px;
+        }
+
+        .hidden { display: none !important; }
+
+        .start-btn {
+            background: var(--court-orange);
+            color: white;
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 50px;
+            box-shadow: 0 5px 0 #b35640;
+        }
+
+        #message-popup {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2.5rem;
+            color: var(--score-yellow);
+            font-weight: 900;
+            text-shadow: 3px 3px 0px #000;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 5;
+            transition: opacity 0.2s;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="header">
+            <div class="title">예은의 테트리스 : 농구 챔피언</div>
+            <div class="stat-box">
+                <span class="stat-label">LEVEL</span>
+                <span class="stat-value" id="level">1</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">SCORE</span>
+                <span class="stat-value" id="score">0000</span>
+            </div>
+        </div>
+
+        <canvas id="tetris" width="240" height="480"></canvas>
+        <div id="message-popup">SWISH!</div>
+
+        <div id="overlay">
+            <h2 id="status-text" style="color:var(--score-yellow); margin-bottom:20px;">READY?</h2>
+            <button class="start-btn" onclick="startGame()">경기 시작</button>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="left">왼쪽</button>
+            <button class="btn" id="rotate">회전</button>
+            <button class="btn" id="right">오른쪽</button>
+            <button class="btn btn-wide" id="down">덩크 (빠르게 내리기)</button>
+        </div>
+    </div>
+
+    <script>
+        // 배경 농구공 생성
+        function createBgBall() {
+            const ball = document.createElement('div');
+            ball.className = 'bg-ball';
+            ball.innerText = '🏀';
+            ball.style.left = Math.random() * 100 + 'vw';
+            ball.style.animationDuration = (Math.random() * 3 + 4) + 's';
+            document.body.appendChild(ball);
+            setTimeout(() => ball.remove(), 7000);
+        }
+        setInterval(createBgBall, 800);
+
+        const canvas = document.getElementById('tetris');
+        const context = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const levelElement = document.getElementById('level');
+        const overlay = document.getElementById('overlay');
+        const statusText = document.getElementById('status-text');
+        const messagePopup = document.getElementById('message-popup');
+
+        const ROW = 20;
+        const COL = 10;
+        const SQ = 24; 
+        const VACANT = "rgba(0, 0, 0, 0)"; 
+
+        const COLORS = {
+            cyan: "#48cae4", yellow: "#ffb703", purple: "#a2d2ff", 
+            green: "#80ed99", red: "#ef233c", blue: "#023e8a", orange: "#fb8500" 
+        };
+
+        function drawSquare(x, y, color, isGhost = false) {
+            if (isGhost) {
+                context.strokeStyle = "rgba(255, 255, 255, 0.2)";
+                context.lineWidth = 1;
+                context.strokeRect(x * SQ + 2, y * SQ + 2, SQ - 4, SQ - 4);
+            } else {
+                if (color !== VACANT) {
+                    context.fillStyle = color;
+                    context.fillRect(x * SQ, y * SQ, SQ, SQ);
+                    context.strokeStyle = "rgba(0, 0, 0, 0.2)";
+                    context.lineWidth = 2;
+                    context.beginPath();
+                    context.arc(x * SQ + SQ, y * SQ, SQ, Math.PI * 0.5, Math.PI);
+                    context.stroke();
+                    context.strokeStyle = "rgba(255, 255, 255, 0.3)";
+                    context.strokeRect(x * SQ + 1, y * SQ + 1, SQ - 2, SQ - 2);
+                }
+            }
+        }
+
+        let board = [];
+        function initBoard() {
+            board = [];
+            for (let r = 0; r < ROW; r++) {
+                board[r] = [];
+                for (let c = 0; c < COL; c++) board[r][c] = VACANT;
+            }
+        }
+
+        function drawBoard() {
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            for (let r = 0; r < ROW; r++) {
+                for (let c = 0; c < COL; c++) drawSquare(c, r, board[r][c]);
+            }
+        }
+
+        const PIECES = [
+            [ [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], COLORS.cyan],
+            [ [[1,1],[1,1]], COLORS.yellow],
+            [ [[0,1,0],[1,1,1],[0,0,0]], COLORS.purple],
+            [ [[0,1,1],[1,1,0],[0,0,0]], COLORS.green],
+            [ [[1,1,0],[0,1,1],[0,0,0]], COLORS.red],
+            [ [[1,0,0],[1,1,1],[0,0,0]], COLORS.blue],
+            [ [[0,0,1],[1,1,1],[0,0,0]], COLORS.orange]
+        ];
+
+        class Piece {
+            constructor(tetromino, color) {
+                this.tetromino = tetromino;
+                this.color = color;
+                this.activeTetromino = this.tetromino;
+                this.x = 3;
+                this.y = -2;
+            }
+            fill(color, isGhost = false, ghostY = null) {
+                for (let r = 0; r < this.activeTetromino.length; r++) {
+                    for (let c = 0; c < this.activeTetromino.length; c++) {
+                        if (this.activeTetromino[r][c]) drawSquare(this.x + c, (ghostY !== null ? ghostY : this.y) + r, color, isGhost);
+                    }
+                }
+            }
+            draw() {
+                let ghostY = this.y;
+                while (!this.collision(0, (ghostY - this.y) + 1, this.activeTetromino)) ghostY++;
+                if (ghostY > this.y) this.fill(this.color, true, ghostY);
+                this.fill(this.color);
+            }
+            moveDown() {
+                if (!this.collision(0, 1, this.activeTetromino)) {
+                    this.y++;
+                } else {
+                    this.lock();
+                    p = randomPiece();
+                }
+                updateView();
+            }
+            moveRight() { if (!this.collision(1, 0, this.activeTetromino)) this.x++; updateView(); }
+            moveLeft() { if (!this.collision(-1, 0, this.activeTetromino)) this.x--; updateView(); }
+            rotate() {
+                let next = [];
+                const N = this.activeTetromino.length;
+                for (let r = 0; r < N; r++) {
+                    next[r] = [];
+                    for (let c = 0; c < N; c++) next[r][c] = this.activeTetromino[N - 1 - c][r];
+                }
+                let kick = 0;
+                if (this.collision(0, 0, next)) kick = this.x > COL / 2 ? -1 : 1;
+                if (!this.collision(kick, 0, next)) { this.x += kick; this.activeTetromino = next; }
+                updateView();
+            }
+            collision(x, y, piece) {
+                for (let r = 0; r < piece.length; r++) {
+                    for (let c = 0; c < piece.length; c++) {
+                        if (!piece[r][c]) continue;
+                        let newX = this.x + c + x, newY = this.y + r + y;
+                        if (newX < 0 || newX >= COL || newY >= ROW) return true;
+                        if (newY < 0) continue;
+                        if (board[newY][newX] !== VACANT) return true;
+                    }
+                }
+                return false;
+            }
+            lock() {
+                for (let r = 0; r < this.activeTetromino.length; r++) {
+                    for (let c = 0; c < this.activeTetromino.length; c++) {
+                        if (!this.activeTetromino[r][c]) continue;
+                        if (this.y + r < 0) { gameOver = true; return; }
+                        board[this.y + r][this.x + c] = this.color;
+                    }
+                }
+                let lines = 0;
+                for (let r = 0; r < ROW; r++) {
+                    if (board[r].every(cell => cell !== VACANT)) {
+                        board.splice(r, 1);
+                        board.unshift(new Array(COL).fill(VACANT));
+                        lines++;
+                    }
+                }
+                if (lines > 0) {
+                    score += lines * 100;
+                    level = Math.floor(score / 500) + 1; // 500점마다 레벨 업
+                    scoreElement.innerHTML = score.toString().padStart(4, '0');
+                    levelElement.innerHTML = level;
+                    showPop(lines);
+                }
+            }
+        }
+
+        function randomPiece() {
+            let r = Math.floor(Math.random() * PIECES.length);
+            return new Piece(PIECES[r][0], PIECES[r][1]);
+        }
+
+        function showPop(lines) {
+            let msg = lines >= 4 ? "SLAM DUNK!!" : (lines >= 2 ? "3-POINTER!" : "SWISH!");
+            messagePopup.innerText = msg;
+            messagePopup.style.opacity = "1";
+            setTimeout(() => messagePopup.style.opacity = "0", 800);
+        }
+
+        let p, score = 0, level = 1, gameOver = false, dropStart = Date.now();
+
+        function updateView() { drawBoard(); if (p) p.draw(); }
+
+        function startGame() {
+            initBoard(); score = 0; level = 1;
+            scoreElement.innerHTML = "0000"; levelElement.innerHTML = "1";
+            gameOver = false; p = randomPiece();
+            overlay.classList.add('hidden');
+            dropStart = Date.now();
+            gameLoop();
+        }
+
+        function gameLoop() {
+            if (gameOver) { statusText.innerText = "GAME OVER"; overlay.classList.remove('hidden'); return; }
+            let now = Date.now();
+            let delta = now - dropStart;
+            // 레벨에 따른 속도 조절 (레벨이 높을수록 대기 시간 감소)
+            let speed = Math.max(100, 850 - (level - 1) * 100); 
+            if (delta > speed) { p.moveDown(); dropStart = Date.now(); }
+            updateView();
+            requestAnimationFrame(gameLoop);
+        }
+
+        const handleControl = (id, fn) => {
+            const el = document.getElementById(id);
+            el.addEventListener('pointerdown', (e) => { e.preventDefault(); if(!gameOver && p) fn(); });
+        };
+        handleControl('left', () => p.moveLeft());
+        handleControl('right', () => p.moveRight());
+        handleControl('rotate', () => p.rotate());
+        handleControl('down', () => p.moveDown());
+
+        document.addEventListener('keydown', (e) => {
+            if (gameOver || !p) return;
+            if (e.keyCode == 37) p.moveLeft();
+            else if (e.keyCode == 38) p.rotate();
+            else if (e.keyCode == 39) p.moveRight();
+            else if (e.keyCode == 40) p.moveDown();
+        });
+
+        initBoard(); drawBoard();
+    </script>
+</body>
+</html>
